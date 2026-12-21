@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Resonance Studio</title>
+<meta name="claude:search" content="Resonance Studio is an audio restoration and EQ app that runs in the browser on phone or desktop. You import or record a track, clean rumble, hum and hiss, shape it with a seven-band equalizer and compressor, compare before and after, and export MP3 or WAV. It looks like a dark, compact music app with a live waveform, spectrum visualizer and a bottom tab bar on phones.">
+<meta name="theme-color" content="#121317">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Resonance">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#121317;--panel:#1a1c21;--panel2:#22252c;--raise:#2a2e36;--line:#2f333c;
+  --ink:#f3f2ef;--soft:#a9abb3;--mute:#787b85;
+  --acc:#ff5a3d;--acc2:#ff8a6b;--accInk:#fff;--blue:#5b8cff;--ok:#5fd0a5;--warn:#ffc56b;--bad:#ff6b6b;
+  --wave:#4a5060;--r:16px;--dock:0px;
+  --head:"Sora",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --safeB:env(safe-area-inset-bottom,0px);--safeT:env(safe-area-inset-top,0px);
+}
+:root[data-theme=light]{
+  color-scheme:light;
+  --bg:#f7f6f3;--panel:#ffffff;--panel2:#f0efeb;--raise:#e7e5e0;--line:#e1dfd9;
+  --ink:#17181c;--soft:#555862;--mute:#7c7f88;--wave:#c3c6ce;--acc:#e8432a;--acc2:#ff6e52;
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme=dark]){
+    color-scheme:light;
+    --bg:#f7f6f3;--panel:#ffffff;--panel2:#f0efeb;--raise:#e7e5e0;--line:#e1dfd9;
+    --ink:#17181c;--soft:#555862;--mute:#7c7f88;--wave:#c3c6ce;--acc:#e8432a;--acc2:#ff6e52;
+  }
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1,h2,h3{font-family:var(--head);margin:0;line-height:1.1;font-weight:600}
+svg.i{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+[hidden]{display:none!important}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:600;font-size:14px;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover:not(:disabled){background:var(--raise)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.btn.primary:hover:not(:disabled){background:var(--acc2)}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover:not(:disabled){background:var(--panel2)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px;border-radius:10px}
+.btn.icon{width:44px;padding:0}
+.btn.wide{width:100%}
+.chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:600;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{flex:1;min-height:38px;border:0;border-radius:9px;background:transparent;font-weight:600;font-size:13px;color:var(--soft);padding:0 10px;white-space:nowrap}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0003}
+
+/* ---------- top bar ---------- */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safeT)) 20px 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:-.3px}
+.brand .mark{width:34px;height:34px;border-radius:10px;background:var(--acc);display:grid;place-items:center}
+.brand .mark svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.top .spacer{flex:1}
+.top .acts{display:flex;gap:6px;align-items:center}
+
+/* ---------- shell ---------- */
+.shell{display:grid;grid-template-columns:290px minmax(0,1fr) 380px;gap:16px;padding:16px 20px 28px;max-width:1600px;margin:auto;align-items:start}
+.pane{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card h2{font-size:17px}
+.card .sub{color:var(--mute);font-size:13px;margin:4px 0 0}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.between{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.small{font-size:13px;color:var(--soft)}
+.mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+/* ---------- library ---------- */
+.lib{position:sticky;top:76px;max-height:calc(100vh - 92px)}
+.lib .card{display:flex;flex-direction:column;gap:12px;min-height:0}
+.lib .grow{flex:1;min-height:0;overflow:auto;margin:0 -6px;padding:0 6px}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:16px;text-align:center;color:var(--soft);font-size:13px;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.search{width:100%;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:0 14px;font-size:16px}
+.track{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;border:1px solid transparent}
+.track:hover{background:var(--panel2)}
+.track.sel{background:var(--panel2);border-color:var(--line)}
+.track .open{flex:1;display:flex;align-items:center;gap:10px;border:0;background:transparent;text-align:left;padding:2px;min-height:44px}
+.track .disc{width:38px;height:38px;border-radius:10px;background:var(--raise);display:grid;place-items:center;flex:none;color:var(--soft)}
+.track.sel .disc{background:var(--acc);color:#fff}
+.track .nm{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track .mt{font-size:12px;color:var(--mute)}
+.track .x{width:36px;height:36px;border-radius:10px;border:0;background:transparent;color:var(--mute);display:grid;place-items:center}
+.track .x:hover{background:var(--raise);color:var(--ink)}
+.empty{color:var(--mute);font-size:13px;padding:12px 4px}
+.libfoot{display:flex;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);padding-top:10px}
+
+/* ---------- deck ---------- */
+.deckhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.deckhead h1{font-size:clamp(22px,3vw,30px);letter-spacing:-.5px;word-break:break-word}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--soft);background:var(--panel2);border-radius:999px;padding:4px 10px}
+.badge.live{color:var(--ok)}
+.wavebox{position:relative;height:150px;border-radius:14px;background:var(--panel2);overflow:hidden;touch-action:none;cursor:pointer;margin-top:14px}
+.wavebox canvas{width:100%;height:100%;display:block}
+.wavebox .hint{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;text-align:center;padding:20px;pointer-events:none}
+.times{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
+.transport{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.play{width:64px;height:64px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 6px 20px color-mix(in srgb,var(--acc) 40%,transparent)}
+.play svg{width:28px;height:28px;fill:#fff;stroke:none}
+.round{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);display:grid;place-items:center}
+.round.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.abrow{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.abrow .btn.on{background:color-mix(in srgb,var(--acc) 18%,var(--panel2));border-color:var(--acc)}
+.compare{display:flex;gap:0;margin-top:14px}
+.compare .seg{flex:1}
+.compare .seg button.on.proc{background:var(--acc);color:#fff}
+
+.vis{position:relative;height:200px;border-radius:14px;overflow:hidden;background:#0b0c0f}
+.vis canvas{width:100%;height:100%;display:block}
+.vis .lab{position:absolute;left:14px;top:10px;font-size:12px;font-weight:600;color:#ffffffa0}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;max-width:100%}
+.chips .chip{flex:none}
+.vishead{flex-wrap:wrap}
+.chips::-webkit-scrollbar{display:none}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.stat{background:var(--panel2);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-family:var(--head);font-size:17px;font-weight:600}
+.stat span{font-size:12px;color:var(--mute)}
+.recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.recipe{text-align:left;border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:12px 14px;min-height:64px}
+.recipe b{display:block;font-size:14px}
+.recipe span{font-size:12px;color:var(--mute)}
+.recipe.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel2))}
+.recipe.auto{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 30%,var(--panel2)),var(--panel2))}
+
+/* ---------- tune ---------- */
+.tune{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;scrollbar-width:thin;padding-bottom:4px}
+.tune .card{padding:16px}
+.tabs{position:sticky;top:0;z-index:2;background:var(--panel);padding-bottom:12px}
+.ctl{padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl:last-child{border-bottom:0}
+.ctl .between label{font-weight:600;font-size:14px}
+.ctl output{font-size:13px;color:var(--acc2);font-weight:600}
+.ctl .help{font-size:12px;color:var(--mute);margin:2px 0 4px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--acc) 0 var(--p,50%),var(--raise) var(--p,50%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:var(--raise)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:6px;background:var(--acc)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:0;margin-top:-8px;box-shadow:0 1px 4px #0006}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px #0006}
+.toggle{position:relative;width:50px;height:30px;flex:none}
+.toggle input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.toggle span{position:absolute;inset:0;border-radius:999px;background:var(--raise);transition:background .2s}
+.toggle span::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.toggle input:checked+span{background:var(--acc)}
+.toggle input:checked+span::after{transform:translateX(20px)}
+.toggle input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.eqcurve{height:120px;border-radius:12px;background:var(--panel2);overflow:hidden}
+.eqcurve canvas{width:100%;height:100%;display:block}
+.bands{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+.band{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mute)}
+.band b{font-size:12px;color:var(--ink);font-weight:600}
+.band b .short{display:none}
+@media (max-width:860px){.band b .full{display:none}.band b .short{display:inline}}
+.band .vwrap{height:170px;width:40px;position:relative;display:grid;place-items:center}
+.band input[type=range]{position:absolute;width:170px;transform:rotate(-90deg);touch-action:none}
+.band .val{font-size:12px;color:var(--acc2);font-weight:600}
+.presetlist{display:flex;flex-direction:column;gap:6px}
+.presetlist .track .disc{font-size:13px;font-weight:700}
+.dock{display:none}
+.tabbar{display:none}
+.foot{color:var(--mute);font-size:12px;text-align:center;padding:4px 0 10px}
+
+/* ---------- sheets ---------- */
+.sheetbg{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:flex-end;justify-content:center;padding:0}
+@media (min-width:700px){.sheetbg{align-items:center;padding:20px}}
+.sheet{width:min(560px,100%);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:22px 20px calc(20px + var(--safeB));box-shadow:0 -10px 40px #0007}
+@media (min-width:700px){.sheet{border-radius:22px}}
+.sheet h2{font-size:22px}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--raise);margin:-8px auto 14px}
+.formats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:14px 0}
+.fmt{text-align:left;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel2)}
+.fmt b{display:block;font-size:14px}
+.fmt span{font-size:12px;color:var(--mute)}
+.fmt.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel2))}
+.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.field label{font-size:13px;font-weight:600;color:var(--soft)}
+.field input[type=text],.field select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
+.check input{width:20px;height:20px;accent-color:var(--acc)}
+.bar{height:8px;border-radius:6px;background:var(--raise);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.meter{height:12px;border-radius:6px;background:var(--raise);overflow:hidden;margin:16px 0}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--warn),var(--bad))}
+.rectime{font-family:var(--head);font-size:44px;text-align:center;margin-top:10px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(68px + var(--safeT));z-index:80;text-align:center;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:600;font-size:14px;max-width:min(92vw,520px);box-shadow:0 10px 30px #0006}
+.toast.err{background:var(--bad);color:#fff}
+
+/* ---------- tablet ---------- */
+@media (max-width:1280px){
+  .shell{grid-template-columns:260px minmax(0,1fr)}
+  .tune{grid-column:2;position:static;max-height:none;overflow:visible}
+  .tabs{position:static}
+}
+/* ---------- phone ---------- */
+@media (max-width:860px){
+  :root{--dock:132px}
+  .top{padding:calc(8px + var(--safeT)) 14px 8px}
+  .top .hide-sm{display:none}
+  .shell{display:block;padding:12px 12px calc(var(--dock) + 20px + var(--safeB))}
+  .pane{display:none}
+  body[data-view=library] #libPane,body[data-view=deck] #deckPane,body[data-view=tune] #tunePane{display:flex}
+  .lib,.tune{position:static;max-height:none;overflow:visible}
+  .lib .grow{overflow:visible}
+  .card{padding:14px;border-radius:14px}
+  .wavebox{height:120px}
+  .vis{height:170px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .deck .transport{display:none}
+  .deck .compare{display:none}
+  .band .vwrap{height:150px}
+  .band input[type=range]{width:150px}
+  .dock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:8px 12px calc(4px + var(--safeB))}
+  .dock .seek{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mute)}
+  .dock .seek input{flex:1;height:24px}
+  .dock .ctrls{display:flex;align-items:center;gap:8px}
+  .dock .ctrls .nm{flex:1;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dock .play{width:48px;height:48px}
+  .dock .play svg{width:22px;height:22px}
+  .dock .ab{min-height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:700;font-size:12px}
+  .dock .ab.proc{background:var(--acc);border-color:var(--acc);color:#fff}
+  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);margin-top:6px}
+  .tabbar button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);min-height:48px;justify-content:center}
+  .tabbar button.on{color:var(--acc)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-view="deck">
+
+<header class="top">
+  <div class="brand"><div class="mark"><svg viewBox="0 0 24 24"><path d="M2 12h3l2-6 4 13 3-16 3 13 2-4h3"/></svg></div><span>Resonance</span></div>
+  <div class="spacer"></div>
+  <div class="acts">
+    <button id="installBtn" class="btn sm" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3"/></svg><span class="hide-sm">Install app</span></button>
+    <button id="undoBtn" class="btn ghost icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>
+    <button id="redoBtn" class="btn ghost icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><svg class="i" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button>
+    <button id="exportBtn" class="btn primary sm hide-sm" disabled><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4l4 4M4 14v6h16v-6"/></svg><span>Export</span></button>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- ============ LIBRARY ============ -->
+  <aside id="libPane" class="pane lib" aria-label="Library">
+    <div class="card">
+      <div class="between"><h2>Library</h2><span id="trackCount" class="small">0 tracks</span></div>
+      <div class="row">
+        <button id="importBtn" class="btn primary" style="flex:1"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add audio</button>
+        <button id="recordBtn" class="btn" style="flex:1"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></svg>Record</button>
+      </div>
+      <div id="dropZone" class="drop">Drop MP3, WAV, M4A or FLAC here.<br>Everything stays on this device.</div>
+      <input id="searchLibrary" class="search" type="search" placeholder="Search recordings" aria-label="Search library">
+      <div id="libraryList" class="grow"><div class="empty">Nothing here yet. Add or record a track to start.</div></div>
+      <div class="libfoot">
+        <button id="legacyBtn" class="btn ghost sm">Recover old library</button>
+        <button id="clearLibraryBtn" class="btn ghost sm" style="color:var(--bad)">Clear library</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ DECK ============ -->
+  <main id="deckPane" class="pane deck">
+    <section class="card">
+      <div class="deckhead">
+        <div>
+          <h1 id="trackName">Bring the sound back</h1>
+          <p id="trackMeta" class="sub">Add a recording, or tap Record, to start restoring.</p>
+        </div>
+        <span id="savedBadge" class="badge" hidden>Saved on this device</span>
+      </div>
+      <div id="waveBox" class="wavebox" role="slider" aria-label="Playback position" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <canvas id="waveCanvas"></canvas>
+        <div id="waveHint" class="hint">Your waveform appears here. Tap or drag to scrub.</div>
+      </div>
+      <div id="emptyCta" class="row" style="margin-top:12px">
+        <button id="ctaAdd" class="btn primary" style="flex:1"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add audio</button>
+        <button id="ctaRec" class="btn" style="flex:1"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></svg>Record</button>
+      </div>
+      <div class="times mono"><span id="curTime">0:00</span><span id="regionLabel">Whole track</span><span id="durTime">0:00</span></div>
+      <div class="transport">
+        <button id="backBtn" class="round" aria-label="Back 5 seconds" disabled><svg class="i" viewBox="0 0 24 24"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button>
+        <button id="playBtn" class="play" aria-label="Play" disabled><svg viewBox="0 0 24 24"><path id="playIcon" d="M7 4l13 8-13 8z"/></svg></button>
+        <button id="fwdBtn" class="round" aria-label="Forward 5 seconds" disabled><svg class="i" viewBox="0 0 24 24"><path d="M13 17l5-5-5-5M6 17l5-5-5-5"/></svg></button>
+      </div>
+      <div class="abrow">
+        <button id="markABtn" class="btn sm" disabled>Set A</button>
+        <button id="markBBtn" class="btn sm" disabled>Set B</button>
+        <button id="loopBtn" class="btn sm" disabled><svg class="i" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/></svg>Loop A–B</button>
+        <button id="clearABBtn" class="btn sm ghost" disabled>Clear</button>
+      </div>
+      <div class="compare">
+        <div class="seg" role="group" aria-label="Listen to">
+          <button id="dryBtn" disabled>Original</button>
+          <button id="wetBtn" class="on proc" disabled>Restored</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="between vishead" style="margin-bottom:12px">
+        <h2>Live signal</h2>
+        <div class="chips" id="visModes">
+          <button class="chip on" data-mode="spectrum">Spectrum</button>
+          <button class="chip" data-mode="scope">Wave</button>
+          <button class="chip" data-mode="orbit">Orbit</button>
+          <button class="chip" data-mode="spectrogram">Spectrogram</button>
+        </div>
+      </div>
+      <div class="vis"><canvas id="visCanvas"></canvas><div id="visLabel" class="lab">Frequency spectrum</div></div>
+      <div class="stats">
+        <div class="stat"><b id="statRate">–</b><span>Sample rate</span></div>
+        <div class="stat"><b id="statCh">–</b><span>Channels</span></div>
+        <div class="stat"><b id="statLen">–</b><span>Length</span></div>
+        <div class="stat"><b id="statPeak">–</b><span>Peak level</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="between"><div><h2>One-tap fixes</h2><p class="sub">Starting points. Fine-tune anything in Tune.</p></div></div>
+      <div id="recipeGrid" class="recipes"></div>
+    </section>
+  </main>
+
+  <!-- ============ TUNE ============ -->
+  <section id="tunePane" class="pane tune" aria-label="Tune">
+    <div class="card">
+      <div class="tabs">
+        <div class="seg" id="tuneTabs">
+          <button class="on" data-tab="clean">Clean</button>
+          <button data-tab="eq">EQ</button>
+          <button data-tab="dyn">Dynamics</button>
+          <button data-tab="presets">Presets</button>
+        </div>
+      </div>
+
+      <div data-panel="clean">
+        <div id="cleanControls"></div>
+        <div class="ctl">
+          <div class="between"><label>Mains hum</label><output id="humOut">Off</output></div>
+          <p class="help">Removes 50 Hz (Europe, most of the world) or 60 Hz (Americas) buzz and its harmonics.</p>
+          <div class="seg" id="humOptions"><button data-hum="off" class="on">Off</button><button data-hum="50">50 Hz</button><button data-hum="60">60 Hz</button></div>
+        </div>
+        <div id="cleanControls2"></div>
+      </div>
+
+      <div data-panel="eq" hidden>
+        <div class="between" style="margin-bottom:10px"><p class="small" style="margin:0">Double-tap a band to reset it.</p><button id="flatEqBtn" class="btn sm">Flatten</button></div>
+        <div class="eqcurve"><canvas id="eqCanvas"></canvas></div>
+        <div id="eqBands" class="bands"></div>
+      </div>
+
+      <div data-panel="dyn" hidden>
+        <div class="ctl">
+          <div class="between"><label for="compressorToggle">Compressor</label><label class="toggle"><input id="compressorToggle" type="checkbox"><span></span></label></div>
+          <p class="help">Evens out loud and quiet passages.</p>
+        </div>
+        <div id="dynControls"></div>
+      </div>
+
+      <div data-panel="presets" hidden>
+        <p class="small" style="margin-top:0">Save your current sound to reuse on other tracks, or share it as a file.</p>
+        <div class="row" style="margin-bottom:12px">
+          <button id="savePresetBtn" class="btn primary sm" style="flex:1">Save current as preset</button>
+        </div>
+        <div id="userPresets" class="presetlist"></div>
+        <div class="row" style="margin-top:14px">
+          <button id="exportSettingsBtn" class="btn sm" style="flex:1">Export settings file</button>
+          <button id="importSettingsBtn" class="btn sm" style="flex:1">Load settings file</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="resetBtn" class="btn sm ghost" style="flex:1">Reset everything to neutral</button>
+        </div>
+      </div>
+    </div>
+    <div class="foot">Resonance Studio 2 · Works offline · Your audio never leaves this device</div>
+  </section>
+</div>
+
+<!-- ============ PHONE DOCK ============ -->
+<div class="dock" id="dock">
+  <div class="ctrls">
+    <button id="dockPlay" class="play" aria-label="Play" disabled><svg viewBox="0 0 24 24"><path id="dockIcon" d="M7 4l13 8-13 8z"/></svg></button>
+    <div class="nm" id="dockName">No track loaded</div>
+    <button id="dockAB" class="ab proc" disabled>Restored</button>
+  </div>
+  <div class="seek mono"><span id="dockCur">0:00</span><input id="dockSeek" type="range" min="0" max="1000" value="0" aria-label="Seek" disabled><span id="dockDur">0:00</span></div>
+  <nav class="tabbar" id="tabbar">
+    <button data-view="library"><svg class="i" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 4l6 16"/></svg>Library</button>
+    <button data-view="deck" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M2 12h3l2-6 4 13 3-16 3 13 2-4h3"/></svg>Deck</button>
+    <button data-view="tune"><svg class="i" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Tune</button>
+    <button data-view="export" id="tabExport"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4l4 4M4 14v6h16v-6"/></svg>Export</button>
+  </nav>
+</div>
+
+<!-- ============ EXPORT SHEET ============ -->
+<div id="exportSheet" class="sheetbg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="grab"></div>
+    <h2 id="exportTitle">Export</h2>
+    <p class="small">Rendered on this device with every fix, EQ and dynamics setting applied. Your original is never changed.</p>
+    <div class="formats" id="formatGrid"></div>
+    <div class="field"><label for="exportName">File name</label><input id="exportName" type="text" autocomplete="off"></div>
+    <div class="field"><label for="exportRange">What to export</label>
+      <select id="exportRange"><option value="full">Whole track</option><option value="region">A–B selection only</option></select>
+    </div>
+    <label class="check"><input id="normalizeCheck" type="checkbox" checked>Make it loud enough (normalize to −1 dB peak)</label>
+    <label class="check"><input id="fadeCheck" type="checkbox">Smooth fade in and out (1 s)</label>
+    <label class="check"><input id="monoCheck" type="checkbox">Mono file (smaller, good for voice)</label>
+    <div id="exportBarWrap" class="bar" hidden><i id="exportBar"></i></div>
+    <p id="exportStatus" class="small" aria-live="polite"></p>
+    <div class="row" style="margin-top:8px">
+      <button id="exportCancel" class="btn" style="flex:1">Close</button>
+      <button id="shareGo" class="btn" style="flex:1" hidden>Share</button>
+      <button id="exportGo" class="btn primary" style="flex:2">Save file</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ RECORD SHEET ============ -->
+<div id="recordSheet" class="sheetbg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="recTitle">
+    <div class="grab"></div>
+    <h2 id="recTitle">Record</h2>
+    <p class="small" id="recHint">Capture a voice memo, a rehearsal or a record playing in the room, then restore it right away.</p>
+    <div class="rectime mono" id="recTime">0:00</div>
+    <div class="meter"><i id="recMeter"></i></div>
+    <div class="row">
+      <button id="recCancel" class="btn" style="flex:1">Cancel</button>
+      <button id="recGo" class="btn primary" style="flex:2">Start recording</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ INSTALL HELP ============ -->
+<div id="installSheet" class="sheetbg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instTitle">
+    <div class="grab"></div>
+    <h2 id="instTitle">Put Resonance on your home screen</h2>
+    <p class="small" id="instText"></p>
+    <button id="instClose" class="btn wide" style="margin-top:10px">Got it</button>
+  </div>
+</div>
+
+<!-- ============ GENERIC PROMPT ============ -->
+<div id="askSheet" class="sheetbg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="askTitle">
+    <h2 id="askTitle"></h2>
+    <p class="small" id="askText"></p>
+    <div class="field" id="askField"><input id="askInput" type="text" autocomplete="off" aria-labelledby="askTitle"></div>
+    <div class="row"><button id="askNo" class="btn" style="flex:1">Cancel</button><button id="askYes" class="btn primary" style="flex:1">OK</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<input id="fileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.webm" multiple hidden>
+<input id="settingsInput" type="file" accept="application/json,.json" hidden>
+
+<script src="app.js"></script>
+</body>
+</html>
